@@ -46,14 +46,14 @@ class TossUI:
             return
         kind, idx = r
         if kind == "back":
-            self.set_state("games", reset=False)
+            self.set_state("folder", reset=False)
         elif kind == "ok":
             if idx == 0:
                 self.start_toss()
             elif idx == 1:
                 self.show_scores("st_main", game="toss")
             elif idx == 2:
-                self.set_state("games", reset=False)
+                self.set_state("folder", reset=False)
 
     def handle_st_play(self, presses):
         if "button1" in presses:          # BUTTON1 = menu (like the others)

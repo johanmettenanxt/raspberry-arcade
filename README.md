@@ -24,13 +24,30 @@ Python and pygame, which is handy for testing.
 | **Pulsar** | A paddle game: the longer nobody scores, the faster the ball. | ✅ 1 vs 1 |
 | **Star Toss** | Hold to spin, let go to throw, and helpers on the walls throw you higher. | single player |
 
-The start menu also has a **RANDOM GAME** button.
+### The start screen
+
+```
+CHOOSE YOUR GAME
+  HOGER-LAGER      by Finn Blokker     <- games made by students, at the top
+  NIGHT HOP        by Johan
+  MORE GAMES       by Sander           <- a folder: Tetris, Space Shooter, Pulsar,
+                                          Star Toss and the example game Blip Dash
+RANDOM GAME                            <- any game, also the ones in the folder
+```
+
+Every card shows the game's name, **who made it**, a short line about it and its top score.
+B1 in the MORE GAMES folder (or its BACK button) goes back to the start screen, and BACK
+in a game's menu goes back to the screen you picked it from.
+
+When you get a high score you type your name on a **QWERTY keyboard** (like a normal
+keyboard: numbers on top, then QWERTYUIOP, ASDFGHJKL, ZXCVBNM), with SPACE, DEL and OK below.
 
 ### More games
 
 Anyone can add their own game: put a folder with a `game.py` in
-[`more_games/`](more_games/) and it gets its own card on the start screen of every
-arcade, next to Tetris and the others, with the maker's name on it and its own top 10.
+[`more_games/`](more_games/) and it gets its own card at the top of the start screen of
+every arcade, with the maker's name on it and its own top 10. (Games with `AUTHOR`
+`"ICT ACADEMIE"` or `"SANDER"`, like the example Blip Dash, go in the MORE GAMES folder.)
 The list scrolls when there are more games than fit on the screen. The Pis pick it up the next time they start.
 See [more_games/README.md](more_games/README.md) for how to make one.
 
@@ -40,6 +57,7 @@ Student games on the arcade now:
 |------|---------|------------|
 | **Blip Dash** | ICT Academie (the example game to copy) | Hop with B2 through the gaps; slide the green gates out of the way with the stick. |
 | **Hoger-Lager** | Finn Blokker | Is the next card higher or lower? Stick up or down. |
+| **Night Hop** | Johan | A fox hops up through a city at night: dodge cars, trams and trains, ride logs and boats, and stay ahead of the dark. |
 
 ### Game modes
 

@@ -39,6 +39,8 @@ CARD_W, CARD_H = 460, 92
 CARD_STEP = 100                  # from one card to the next
 CARD_Y0 = 490                    # centre of the top card
 CARDS_SHOWN = 4                  # how many cards fit above the neon grid
+FOLDER_Y0 = 232                  # the MORE GAMES folder: centre of its top card
+FOLDER_SHOWN = 6                 # and how many cards it shows at once
 HORIZON = 838                    # top of the neon grid at the bottom
 
 # the games' main menus
@@ -59,6 +61,7 @@ CARD_INFO = {
     "sh_main": ("BLAST THE ALIENS", "shooter", "SANDER"),
     "pu_main": ("FASTER EVERY POINT", "pulsar", "SANDER"),
     "st_main": ("SPIN, THROW, FLY HIGH", "toss", "SANDER"),
+    "folder": ("TETRIS, SPACE SHOOTER, PULSAR, ...", None, "SANDER"),
 }
 
 def _mix(a, b, f):
@@ -246,19 +249,7 @@ class TitleUI:
 
         self.text("-  CHOOSE YOUR GAME  -", self.font_small, (190, 180, 230), (cx, 416),
                   "center")
-        top = self.card_scroll()
-        for i in range(top, min(len(self.games), top + CARDS_SHOWN)):
-            name, state = self.games[i]
-            self.draw_game_card(i, name, state, t, a)
-        # more cards above / below: little arrows on the right
-        bounce = int(3 * math.sin(t * 4))
-        ax = W - 18
-        if top > 0:
-            y = CARD_Y0 - CARD_H // 2 + 10 - bounce
-            pygame.draw.polygon(scr, GOLD, [(ax - 9, y + 10), (ax + 9, y + 10), (ax, y)])
-        if top + CARDS_SHOWN < len(self.games):
-            y = CARD_Y0 + (CARDS_SHOWN - 1) * CARD_STEP + CARD_H // 2 - 10 + bounce
-            pygame.draw.polygon(scr, GOLD, [(ax - 9, y - 10), (ax + 9, y - 10), (ax, y)])
+        self.draw_card_list("games", self.games, CARD_Y0, CARDS_SHOWN, t, a)
         self.draw_neon_grid(t)
         self.draw_random_button(t)
         self.text("UP / DOWN : CHOOSE        B2 : PLAY", self.font_tiny, (200, 190, 240),
@@ -326,16 +317,48 @@ class TitleUI:
             pygame.draw.line(self.screen, col, (x - s, y), (x + s, y), 2)
             pygame.draw.line(self.screen, col, (x, y - s), (x, y + s), 2)
 
-    def card_scroll(self):
+    def draw_card_list(self, which, items, y0, shown, t, a):
+        """The game cards of menu `which` (start screen or folder), scrolling
+        so the chosen one is always in view, with arrows when there's more."""
+        top = self.card_scroll(which, items, shown)
+        for i in range(top, min(len(items), top + shown)):
+            name, state = items[i]
+            self.draw_game_card(i, name, state, t, a, which, y0 + (i - top) * CARD_STEP)
+        bounce = int(3 * math.sin(t * 4))
+        ax = W - 18
+        if top > 0:
+            y = y0 - CARD_H // 2 + 10 - bounce
+            pygame.draw.polygon(self.screen, GOLD, [(ax - 9, y + 10), (ax + 9, y + 10), (ax, y)])
+        if top + shown < len(items):
+            y = y0 + (shown - 1) * CARD_STEP + CARD_H // 2 - 10 + bounce
+            pygame.draw.polygon(self.screen, GOLD, [(ax - 9, y - 10), (ax + 9, y - 10), (ax, y)])
+
+    def card_scroll(self, which, items, shown):
         """Index of the top card shown: keeps the chosen card in view."""
-        top = self.__dict__.get("_card_top", 0)
-        sel = self.menus["games"].sel
-        if sel < len(self.games):
+        tops = self.__dict__.setdefault("_card_tops", {})
+        top = tops.get(which, 0)
+        sel = self.menus[which].sel
+        if sel < len(items):
             top = min(top, sel)
-            top = max(top, sel - CARDS_SHOWN + 1)
-        top = max(0, min(top, len(self.games) - CARDS_SHOWN))
-        self.__dict__["_card_top"] = top
+            top = max(top, sel - shown + 1)
+        top = max(0, min(top, len(items) - shown))
+        tops[which] = top
         return top
+
+    def draw_folder(self):
+        """MORE GAMES: a folder with the arcade's own games."""
+        a = self._title_assets()
+        t = time.monotonic()
+        cx = W // 2
+        img = self.neon_title("MORE GAMES", size=64)
+        self.screen.blit(img, img.get_rect(center=(cx, 82)))
+        self.text("THE ARCADE'S OWN GAMES", self.font_small, (190, 180, 230), (cx, 140), "center")
+        self.draw_card_list("folder", self.folder_games, FOLDER_Y0, FOLDER_SHOWN, t, a)
+        m = self._menu_assets()
+        self.draw_menu_button("BACK", self.menus["folder"].sel == len(self.folder_games),
+                              836, t, m)
+        self.text("UP / DOWN : CHOOSE     B2 : PLAY     B1 : BACK", self.font_tiny,
+                  (200, 190, 240), (cx, H - 22), "center")
 
     def fit_text(self, font, text, width):
         """text, cut short with '..' if it is wider than width pixels."""
@@ -367,15 +390,17 @@ class TitleUI:
             self.draw_toss_icon(box, t)
         elif state.startswith("sg:"):
             self.draw_more_icon(box, t)
+        elif state == "folder":
+            self.draw_folder_icon(box, t)
         else:
             self.draw_shooter_icon(box, t)
 
-    def draw_game_card(self, i, name, state, t, a):
+    def draw_game_card(self, i, name, state, t, a, which="games", y=CARD_Y0):
         """One big card: icon, game name, who made it, tag line, top score."""
         scr = self.screen
-        sel = self.menus["games"].sel == i
+        sel = self.menus[which].sel == i
         rect = pygame.Rect(0, 0, CARD_W, CARD_H)
-        rect.center = (W // 2, CARD_Y0 + (i - self.card_scroll()) * CARD_STEP)
+        rect.center = (W // 2, y)
         if sel:                                   # glow + pulsing neon frame
             glow_col = _mix(NEON_CYAN, NEON_PINK, 0.5 + 0.5 * math.sin(t * 3))
             for grow, shade in ((14, 0.25), (8, 0.5)):
@@ -418,6 +443,9 @@ class TitleUI:
         # line 3: what it is, and the top score on the right
         best = scores.best() if scores else 0
         score = "TOP %d" % best if best else "NEW!"
+        if state == "folder":                     # the folder: how many games
+            n = len(getattr(self, "folder_games", []))
+            score = "%d GAMES" % n
         self.text(score, self.font_tiny, GOLD if sel else (150, 130, 80),
                   (rect.right - 14, rect.y + 66), "topright")
         room_tag = room - self.font_tiny.size(score)[0] - 12
@@ -428,6 +456,20 @@ class TitleUI:
             ax = rect.x - 22 + int(4 * math.sin(t * 6))
             ay = rect.centery
             pygame.draw.polygon(scr, GOLD, [(ax, ay - 11), (ax + 14, ay), (ax, ay + 11)])
+
+    def draw_folder_icon(self, box, t):
+        """Card icon of the MORE GAMES folder: a folder with games peeking out."""
+        scr = self.screen
+        x, y = box.x + 10, box.y + 22
+        pygame.draw.rect(scr, (200, 140, 40), (x, y, 34, 14), border_radius=4)      # the tab
+        # a Tetris block and a little ship sticking out of the folder
+        lift = int(5 * math.sin(t * 3)) if t else 0
+        for c, r in ((0, 0), (1, 0), (1, 1), (2, 1)):
+            scr.blit(self.sprite(COLORS["Z"], 14), (x + 16 + c * 14, y - 4 + r * 14 - lift))
+        self.draw_player_ship(x + 64, y + 14 + lift)
+        pygame.draw.rect(scr, (255, 185, 60), (x, y + 18, 80, 52), border_radius=6)  # the front
+        pygame.draw.rect(scr, (255, 225, 140), (x, y + 18, 80, 52), 2, border_radius=6)
+        pygame.draw.line(scr, (200, 140, 40), (x + 8, y + 32), (x + 72, y + 32), 2)
 
     def draw_tetris_icon(self, box, t):
         cell = 18

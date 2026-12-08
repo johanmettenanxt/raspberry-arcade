@@ -2,8 +2,8 @@
 MORE GAMES: games made by other people, found automatically.
 
 Every folder in picade/more_games/ that has a game.py in it gets its own
-card on the start screen, next to TETRIS and the other games, with the
-name of whoever made it (see more_games/README.md for how to
+card on the start screen, with the name of whoever made it (games by the
+arcade's own makers go in the MORE GAMES folder, see OWN_AUTHORS in main.py) (see more_games/README.md for how to
 make one). Nothing has to be changed in the arcade itself: push the folder to
 GitHub, and the Pis pick it up the next time they start.
 
@@ -149,7 +149,7 @@ class MoreGamesUI:
         elif kind == "ok" and idx == 2:
             self.show_scores("sg_pause", game=self.sg_cur["key"])
         elif kind == "ok" and idx == 3:
-            self.set_state("games", reset=False)
+            self.set_state(self.sg_home, reset=False)
 
     def handle_sg_over(self, presses):
         r = self.menus["sg_over"].handle(presses)
@@ -161,11 +161,11 @@ class MoreGamesUI:
         elif kind == "ok" and idx == 1:
             self.show_scores("sg_over", game=self.sg_cur["key"])
         elif kind == "back" or (kind == "ok" and idx == 2):
-            self.set_state("games", reset=False)
+            self.set_state(self.sg_home, reset=False)
 
     def handle_sg_error(self, presses):
         if "button1" in presses or "button2" in presses:
-            self.set_state("games", reset=False)
+            self.set_state(self.sg_home, reset=False)
 
     # ------------------------------------------------------------------
     # Update

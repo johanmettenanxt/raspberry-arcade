@@ -77,7 +77,7 @@ class ShooterUI:
         if idx > 1:
             idx -= 1                      # (item 1 is MODE)
         if kind == "back":
-            self.set_state("games", reset=False)
+            self.set_state("folder", reset=False)
         elif kind == "ok":
             if idx == 0 and self.mode_of("shooter") == sh.COOP_MODE:
                 self.mp_game = "shooter"                 # co-op is played on 2 Pis
@@ -91,7 +91,7 @@ class ShooterUI:
             elif idx == 2:
                 self.show_scores("sh_main", game=self.board_key("shooter", self.mode_of("shooter")))
             elif idx == 3:
-                self.set_state("games", reset=False)
+                self.set_state("folder", reset=False)
 
     def handle_sh_play(self, presses):
         if "button1" in presses:                 # BUTTON1 = menu (like Tetris)

@@ -1,7 +1,8 @@
 # More Games 🎮
 
-Made a game? Put it here and it shows up on every arcade automatically, **on the start
-screen, right next to Tetris and the other games**, with your name on its card. You don't
+Made a game? Put it here and it shows up on every arcade automatically, **at the top of
+the start screen**, with your name on its card. (The arcade's own games, like Tetris,
+are in the MORE GAMES folder below the student games.) You don't
 need to change anything in the arcade itself.
 
 ```

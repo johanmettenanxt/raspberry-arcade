@@ -373,12 +373,19 @@ class Menu:
 # ----------------------------------------------------------------------------
 # Application
 # ----------------------------------------------------------------------------
-# The arcade's own games in the start menu: (name, state that opens the game).
-# To add one later, add an entry here plus its own handle_/draw_ methods.
-# The games in more_games/ are added after these by themselves: each gets its
-# own card, with state "sg:<key>" (see App.__init__ and more_games_ui.py).
+# The start screen shows the games made by students (more_games/) at the top,
+# and then one MORE GAMES card: a folder with the arcade's own games below.
+# Every entry is (name, state that opens the game); a more_games/ game has the
+# state "sg:<key>" (see App.__init__ and more_games_ui.py).
+#
+# The arcade's own games (in the MORE GAMES folder). To add one later, add an
+# entry here plus its own handle_/draw_ methods.
 GAMES = [("TETRIS", "main"), ("SPACE SHOOTER", "sh_main"), ("PULSAR", "pu_main"),
          ("STAR TOSS", "st_main")]
+FOLDER = ("MORE GAMES", "folder")
+# more_games/ games with one of these AUTHORs are the arcade's own (like the
+# example game Blip Dash): they go in the folder, not at the top
+OWN_AUTHORS = ("ICT ACADEMIE", "SANDER")
 
 # Game modes: (name, what it is). The first one is the normal game. Every
 # mode has its own scoreboard (see board_key).
@@ -428,7 +435,8 @@ HOST_MODE = "--host" in sys.argv
 HOST_GAMES = ["tetris", "shooter", "pulsar"]
 
 # The name keyboard: a grid of big keys you walk over with the stick.
-KEY_ROWS = ("ABCDEF", "GHIJKL", "MNOPQR", "STUVWX", "YZ0123", "456789")
+KEY_ROWS = ("1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM")      # QWERTY
+KEY_SHIFT = (0.0, 0.0, 0.5, 1.5)  # how many keys each row starts to the right
 KEY_ACTIONS = ("SPACE", "DEL", "OK")
 GUARDED_STATES = ("entry", "gameover", "sh_over", "pu_over", "st_over", "sg_over", "mp_results",
                   "host_results")
@@ -472,8 +480,14 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
                 self.mode_boards[key] = Scores(os.path.join(BASE_DIR, "highscores_%s.json" % key))
         # games made by other people (more_games/, see more_games_ui.py)
         self.init_more_games(Scores, BASE_DIR)
-        # the start screen (title_ui.py): our games, then every more_games/ game
-        self.games = GAMES + [(g["title"], "sg:" + g["key"]) for g in self.sg_games]
+        # the start screen (title_ui.py): students' games, then the MORE GAMES
+        # folder with the arcade's own games
+        mine = [(g["title"], "sg:" + g["key"]) for g in self.sg_games
+                if g["author"] in OWN_AUTHORS]
+        self.games = [(g["title"], "sg:" + g["key"]) for g in self.sg_games
+                      if g["author"] not in OWN_AUTHORS] + [FOLDER]
+        self.folder_games = GAMES + mine
+        self.sg_home = "games"            # where a more_games/ game goes back to
         self.sync = None                  # shared scoreboard (shared_scores.py)
         self.sync_timer = 1000
         if self.cfg.get("shared_scores", True):
@@ -486,6 +500,7 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
             self.cfg.get("player_name") or ("ARCADE HOST" if HOST_MODE else socket.gethostname()))
         self.menus = {
             "games": Menu([name for name, _state in self.games] + [RANDOM_ITEM]),
+            "folder": Menu([name for name, _state in self.folder_games] + ["BACK"]),
             "main": Menu(["SINGLE PLAYER", "MODE", "LEVEL", "MULTIPLAYER",
                           "SCOREBOARD", "BACK"]),
             "pause": Menu(["RESUME", "RESTART", "SCOREBOARD", "MAIN MENU"]),
@@ -691,12 +706,27 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
             self.start_roll()
 
     def open_game(self, state):
-        """A card on the start screen was picked: open its menu, or for a
+        """A card was picked: open the folder or the game's menu, or for a
         more_games/ game ("sg:<key>") start it right away."""
-        if state.startswith("sg:"):
+        if state == "folder":
+            self.set_state("folder", reset=False)
+        elif state.startswith("sg:"):
+            if self.state in ("games", "folder"):
+                self.sg_home = self.state         # BACK leads here again
             self.start_more_game(self.sg_entry(state[3:]))
         else:
             self.set_state(state)
+
+    def handle_folder(self, presses):
+        """MORE GAMES: the folder with the arcade's own games."""
+        r = self.menus["folder"].handle(presses)
+        if not r:
+            return
+        kind, idx = r
+        if kind == "back" or (kind == "ok" and idx == len(self.folder_games)):
+            self.set_state("games", reset=False)
+        elif kind == "ok":
+            self.open_game(self.folder_games[idx][1])
 
     # -- RANDOM: the highlight spins over the game cards, slows down and
     #    stops on a random game, which then starts in single player
@@ -721,6 +751,9 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
             self.roll = None
             name, state = self.games[roll["pick"]]
             self.menus["games"].sel = roll["pick"]
+            if state == "folder":                 # the folder: one of its games
+                self.sg_home = "folder"
+                name, state = random.choice(self.folder_games)
             if state.startswith("sg:"):
                 self.open_game(state)
                 return
@@ -737,7 +770,7 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
         if idx > 1:
             idx -= 1                      # (item 1 is MODE)
         if kind == "back":
-            self.set_state("games", reset=False)
+            self.set_state("folder", reset=False)
         elif kind == "ok":
             if idx == 0:
                 self.start_game()
@@ -747,7 +780,7 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
             elif idx == 3:
                 self.show_scores("main", game=self.board_key("tetris", self.mode_of("tetris")))
             elif idx == 4:
-                self.set_state("games", reset=False)
+                self.set_state("folder", reset=False)
         elif kind in ("left", "right"):
             if idx == 1:
                 step = -1 if kind == "left" else 1
@@ -838,7 +871,7 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
         if self.name_text:
             self.key_pos = (len(KEY_ROWS), 2)          # the OK key
         else:
-            self.key_pos = (0, 0)                      # the A key
+            self.key_pos = (1, 0)                      # the Q key
 
     def entry_key(self, pos=None):
         """What the key at (row, col) does: a letter, "SPACE", "DEL" or "OK"."""
@@ -852,12 +885,12 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
         for a in presses:
             r, c = self.key_pos
             if a in ("up", "down"):
-                old_bottom = r == len(KEY_ROWS)
+                # the rows are not straight above each other (QWERTY): go to
+                # the key in the next row that is closest to this one
+                x = self.key_rect(r, c).centerx
                 r = (r + (1 if a == "down" else -1)) % rows
-                if old_bottom:                         # wide key -> back to the grid
-                    c = c * 2
-                elif r == len(KEY_ROWS):               # grid -> one of the 3 wide keys
-                    c = c // 2
+                width = len(KEY_ACTIONS) if r == len(KEY_ROWS) else len(KEY_ROWS[r])
+                c = min(range(width), key=lambda k: (abs(self.key_rect(r, k).centerx - x), -k))
                 self.key_pos = (r, c)
             elif a in ("left", "right"):
                 width = len(KEY_ACTIONS) if r == len(KEY_ROWS) else len(KEY_ROWS[r])
@@ -1556,6 +1589,19 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
                 self.text(str(e["lines"]), self.font_med, (190, 180, 230), (500, y), "midright")
         self.text("B1 / B2 : BACK", self.font_tiny, (200, 190, 240), (cx, H - 22), "center")
 
+    def key_rect(self, r, c):
+        """Where key (row, col) of the name keyboard is on the screen."""
+        kw, kh, gap = 47, 62, 5
+        left = (W - (10 * kw + 9 * gap)) // 2
+        top = 400
+        if r < len(KEY_ROWS):
+            x = left + int((c + KEY_SHIFT[r]) * (kw + gap))
+            return pygame.Rect(x, top + r * (kh + gap), kw, kh)
+        # bottom row: a wide SPACE, then DEL and OK
+        widths = (4 * kw + 3 * gap, 3 * kw + 2 * gap, 3 * kw + 2 * gap)
+        x = left + sum(widths[:c]) + c * gap
+        return pygame.Rect(x, top + r * (kh + gap) + 12, widths[c], kh)
+
     def draw_entry(self):
         cx = W // 2
         t = time.monotonic()
@@ -1579,19 +1625,13 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
                 self.text(name[i], self.font_med, WHITE, (x, 340), "center")
             elif nxt and int(t * 3) % 2 == 0:
                 pygame.draw.line(self.screen, GOLD, (x - 10, 356), (x + 10, 356), 3)
-        # the keyboard
-        kw, kh, gap = 70, 56, 8
-        cols = len(KEY_ROWS[0])
-        left = cx - (cols * kw + (cols - 1) * gap) // 2
-        top = 392
+        # the keyboard (QWERTY, like a real one)
         bob = int(2 * math.sin(t * 6))
         for r in range(len(KEY_ROWS) + 1):
             last = r == len(KEY_ROWS)
             keys = KEY_ACTIONS if last else KEY_ROWS[r]
-            span = 2 if last else 1
             for c, key in enumerate(keys):
-                rect = pygame.Rect(left + c * span * (kw + gap), top + r * (kh + gap) + (10 if last else 0),
-                                   span * kw + (span - 1) * gap, kh)
+                rect = self.key_rect(r, c)
                 sel = (r, c) == self.key_pos
                 if sel:
                     rect = rect.inflate(4 + bob, 4 + bob)

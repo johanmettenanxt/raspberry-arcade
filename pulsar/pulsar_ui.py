@@ -47,7 +47,7 @@ class PulsarUI:
         if idx > 1:
             idx -= 1                      # (item 1 is MODE)
         if kind == "back":
-            self.set_state("games", reset=False)
+            self.set_state("folder", reset=False)
         elif kind == "ok":
             if idx == 0:
                 self.start_pulsar()
@@ -57,7 +57,7 @@ class PulsarUI:
             elif idx == 2:
                 self.show_scores("pu_main", game=self.board_key("pulsar", self.mode_of("pulsar")))
             elif idx == 3:
-                self.set_state("games", reset=False)
+                self.set_state("folder", reset=False)
 
     def handle_pu_play(self, presses):
         if "button1" in presses:          # BUTTON1 = menu (like the others)
