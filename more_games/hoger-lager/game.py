@@ -1,12 +1,12 @@
 """
-HOGER-LAGER - made by Finn Blokker.
+DODGE - an example game. Copy this whole folder to start your own!
 
-Stick UP = the next card is higher, stick DOWN = the next card is lower.
-A right guess (or the same card) is a point. A wrong guess costs a heart.
-No hearts left, or no cards left: the round is over.
+The arcade finds this file by itself: any folder in more_games/ with a
+game.py in it shows up under MORE GAMES on the start screen.
 """
 import random
 import os
+import time
 import pygame
 
 # --- shown in the arcade's list (keep these lines simple: NAME = "text") ---
@@ -65,8 +65,9 @@ class Game:
         elif current_value == next_value:
             self.score += 1
         else:
-            self.lives.pop()
-            if len(self.lives) == 0:
+            if len(self.lives) > 0:
+                self.lives.pop()
+            else:
                 self.game_over = True
 
     def scoring_higher(self):
@@ -78,8 +79,9 @@ class Game:
         elif current_value == next_value:
             self.score += 1
         else:
-            self.lives.pop()
-            if len(self.lives) == 0:
+            if len(self.lives) > 0:
+                self.lives.pop()
+            else:
                 self.game_over = True
 
     def random_card(self):
@@ -95,19 +97,15 @@ class Game:
         held    = buttons held down right now, e.g. {"left"}
         Buttons: "up", "down", "left", "right", "button2"
         (button1 is taken by the arcade: it opens the pause menu)"""
-        if self.game_over:
-            return
-        if len(self.deck) == 0:      # no cards left: the round is over
-            self.game_over = True
-            return
-        # "pressed": one guess per push of the stick (time.sleep would
-        # freeze the whole arcade)
-        if "up" in pressed:
+        speed = 420
+        if "up" in held:
             self.scoring_higher()
             self.random_card()
-        elif "down" in pressed:
+            time.sleep(0.5)
+        if "down" in held:
             self.scoring_lower()
             self.random_card()
+            time.sleep(0.5)
 
     def draw(self, screen):
         """Draw everything on screen (a pygame Surface of 540 x 960).
