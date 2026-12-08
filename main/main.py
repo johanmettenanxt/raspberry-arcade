@@ -373,10 +373,12 @@ class Menu:
 # ----------------------------------------------------------------------------
 # Application
 # ----------------------------------------------------------------------------
-# Games shown in the start menu: (name, state that opens the game).
-# To add a game later, add an entry here plus its own handle_/draw_ methods.
+# The arcade's own games in the start menu: (name, state that opens the game).
+# To add one later, add an entry here plus its own handle_/draw_ methods.
+# The games in more_games/ are added after these by themselves: each gets its
+# own card, with state "sg:<key>" (see App.__init__ and more_games_ui.py).
 GAMES = [("TETRIS", "main"), ("SPACE SHOOTER", "sh_main"), ("PULSAR", "pu_main"),
-         ("STAR TOSS", "st_main"), ("MORE GAMES", "sg_list")]
+         ("STAR TOSS", "st_main")]
 
 # Game modes: (name, what it is). The first one is the normal game. Every
 # mode has its own scoreboard (see board_key).
@@ -402,7 +404,7 @@ MENU_GAME = {"main": "tetris", "sh_main": "shooter", "pu_main": "pulsar"}
 
 # how each game starts a single player round (used by RANDOM on the start screen)
 GAME_STARTS = {"main": "start_game", "sh_main": "start_shooter", "pu_main": "start_pulsar",
-               "st_main": "start_toss", "sg_list": "start_random_more"}
+               "st_main": "start_toss"}
 RANDOM_ITEM = "RANDOM"
 
 # screens that paint their whole background themselves
@@ -470,6 +472,8 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
                 self.mode_boards[key] = Scores(os.path.join(BASE_DIR, "highscores_%s.json" % key))
         # games made by other people (more_games/, see more_games_ui.py)
         self.init_more_games(Scores, BASE_DIR)
+        # the start screen (title_ui.py): our games, then every more_games/ game
+        self.games = GAMES + [(g["title"], "sg:" + g["key"]) for g in self.sg_games]
         self.sync = None                  # shared scoreboard (shared_scores.py)
         self.sync_timer = 1000
         if self.cfg.get("shared_scores", True):
@@ -481,7 +485,7 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
         self.player_name = mp.clean_name(
             self.cfg.get("player_name") or ("ARCADE HOST" if HOST_MODE else socket.gethostname()))
         self.menus = {
-            "games": Menu([name for name, _state in GAMES] + [RANDOM_ITEM]),
+            "games": Menu([name for name, _state in self.games] + [RANDOM_ITEM]),
             "main": Menu(["SINGLE PLAYER", "MODE", "LEVEL", "MULTIPLAYER",
                           "SCOREBOARD", "BACK"]),
             "pause": Menu(["RESUME", "RESTART", "SCOREBOARD", "MAIN MENU"]),
@@ -496,15 +500,14 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
             "st_main": Menu(["SINGLE PLAYER", "SCOREBOARD", "BACK"]),
             "st_pause": Menu(["RESUME", "RESTART", "SCOREBOARD", "MAIN MENU"]),
             "st_over": Menu(["PLAY AGAIN", "SCOREBOARD", "MAIN MENU"]),
-            "sg_pause": Menu(["RESUME", "RESTART", "SCOREBOARD", "MORE GAMES"]),
-            "sg_over": Menu(["PLAY AGAIN", "SCOREBOARD", "MORE GAMES"]),
+            "sg_pause": Menu(["RESUME", "RESTART", "SCOREBOARD", "MAIN MENU"]),
+            "sg_over": Menu(["PLAY AGAIN", "SCOREBOARD", "MAIN MENU"]),
             "mp": Menu(["PLAY WITHOUT HOST", "JOIN A GAME", "BACK"]),
             "host_pick": Menu([GAME_TITLES[g] for g in HOST_GAMES]),
             "mp_pause": Menu(["RESUME", "LEAVE GAME"]),
             "host_pause": Menu(["RESUME VIEW", "END THIS ROUND", "STOP HOSTING"]),
             "join": Menu(["BACK"]),
         }
-        self.games = GAMES                # shown on the start screen (title_ui.py)
         self.roll = None                  # RANDOM: the roulette running on the start screen
         self.start_level = 1
         self.game = None
@@ -682,22 +685,30 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
         if not r:
             return
         kind, idx = r
-        if kind == "ok" and idx < len(GAMES):
-            self.set_state(GAMES[idx][1])
-        elif kind == "ok" and idx == len(GAMES):
+        if kind == "ok" and idx < len(self.games):
+            self.open_game(self.games[idx][1])
+        elif kind == "ok" and idx == len(self.games):
             self.start_roll()
+
+    def open_game(self, state):
+        """A card on the start screen was picked: open its menu, or for a
+        more_games/ game ("sg:<key>") start it right away."""
+        if state.startswith("sg:"):
+            self.start_more_game(self.sg_entry(state[3:]))
+        else:
+            self.set_state(state)
 
     # -- RANDOM: the highlight spins over the game cards, slows down and
     #    stops on a random game, which then starts in single player
     def start_roll(self):
-        pick = random.randrange(len(GAMES))
+        pick = random.randrange(len(self.games))
         times, t, gap = [], 0.0, 55.0
         while t < 1300:
             times.append(t)
             t += gap
             gap *= 1.16
         n = len(times)
-        steps = [(tt, (pick - (n - 1 - k)) % len(GAMES)) for k, tt in enumerate(times)]
+        steps = [(tt, (pick - (n - 1 - k)) % len(self.games)) for k, tt in enumerate(times)]
         self.roll = {"t": 0.0, "steps": steps, "pick": pick, "end": t + 450}
 
     def update_roll(self, dt):
@@ -708,8 +719,11 @@ class App(ShooterUI, PulsarUI, TossUI, MoreGamesUI, TitleUI):
                 self.menus["games"].sel = idx
         if roll["t"] >= roll["end"]:
             self.roll = None
-            name, state = GAMES[roll["pick"]]
+            name, state = self.games[roll["pick"]]
             self.menus["games"].sel = roll["pick"]
+            if state.startswith("sg:"):
+                self.open_game(state)
+                return
             self.set_state(state)                 # BACK from the game leads to its menu
             getattr(self, GAME_STARTS[state])()
 

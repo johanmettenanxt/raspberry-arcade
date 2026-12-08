@@ -1,22 +1,22 @@
 """
 MORE GAMES: games made by other people, found automatically.
 
-Every folder in picade/more_games/ that has a game.py in it shows up in the
-MORE GAMES list on the start screen (see more_games/README.md for how to
+Every folder in picade/more_games/ that has a game.py in it gets its own
+card on the start screen, next to TETRIS and the other games, with the
+name of whoever made it (see more_games/README.md for how to
 make one). Nothing has to be changed in the arcade itself: push the folder to
 GitHub, and the Pis pick it up the next time they start.
 
 An added game can never crash the whole arcade: if it breaks (while loading,
-playing or drawing) the arcade shows what went wrong and goes back to the list.
+playing or drawing) the arcade shows what went wrong and goes back to the
+start screen.
 
 This is a mixin like the other *_ui files: main.py's App inherits from it.
 """
 import importlib.util
 import os
-import random
 import re
 import sys
-import time
 import traceback
 
 import pygame
@@ -25,7 +25,6 @@ from common import W, H, WHITE, GOLD, RED
 
 GAMES_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                            "more_games")
-LIST_ROWS = 7                       # how many games the list shows at once
 BUTTONS = ("up", "down", "left", "right", "button1", "button2")
 
 
@@ -76,7 +75,6 @@ class MoreGamesUI:
         """Called once by App.__init__: find the games, give each a scoreboard."""
         self.sg_games = find_more_games()
         self.sg_sel = 0
-        self.sg_top = 0
         self.sg_cur = None              # the entry of the game being played
         self.sg_obj = None              # the game's Game object
         self.sg_error = None            # (title, last lines of the error)
@@ -112,6 +110,8 @@ class MoreGamesUI:
     def start_more_game(self, entry=None):
         if entry is None:
             entry = self.sg_games[self.sg_sel]
+        if entry is None:
+            return
         self.sg_cur = entry
         try:
             self.sg_obj = self.sg_load(entry)
@@ -120,41 +120,17 @@ class MoreGamesUI:
             return
         self.set_state("sg_play")
 
-    def start_random_more(self):
-        """RANDOM on the start screen landed on MORE GAMES."""
-        if not self.sg_games:
-            return
-        self.sg_sel = random.randrange(len(self.sg_games))
-        self.start_more_game()
+    def sg_entry(self, key):
+        """The more_games/ game with this key (from its start screen card)."""
+        for i, g in enumerate(self.sg_games):
+            if g["key"] == key:
+                self.sg_sel = i
+                return g
+        return None
 
     # ------------------------------------------------------------------
     # Input
     # ------------------------------------------------------------------
-    def handle_sg_list(self, presses):
-        n = len(self.sg_games) + 1              # + BACK
-        for a in presses:
-            if a == "up":
-                self.sg_sel = (self.sg_sel - 1) % n
-            elif a == "down":
-                self.sg_sel = (self.sg_sel + 1) % n
-            elif a == "button1":
-                self.set_state("games", reset=False)
-                return
-            elif a == "button2":
-                if self.sg_sel == len(self.sg_games):
-                    self.set_state("games", reset=False)
-                else:
-                    self.start_more_game()
-                return
-            elif a in ("left", "right") and self.sg_sel < len(self.sg_games):
-                self.show_scores("sg_list", game=self.sg_games[self.sg_sel]["key"])
-                return
-        # keep the selected game in view
-        if self.sg_sel < self.sg_top:
-            self.sg_top = self.sg_sel
-        elif self.sg_sel >= self.sg_top + LIST_ROWS:
-            self.sg_top = self.sg_sel - LIST_ROWS + 1
-
     def handle_sg_play(self, presses):
         if "button1" in presses:                # BUTTON1 = menu (like the other games)
             self.set_state("sg_pause")
@@ -173,7 +149,7 @@ class MoreGamesUI:
         elif kind == "ok" and idx == 2:
             self.show_scores("sg_pause", game=self.sg_cur["key"])
         elif kind == "ok" and idx == 3:
-            self.set_state("sg_list")
+            self.set_state("games", reset=False)
 
     def handle_sg_over(self, presses):
         r = self.menus["sg_over"].handle(presses)
@@ -185,11 +161,11 @@ class MoreGamesUI:
         elif kind == "ok" and idx == 1:
             self.show_scores("sg_over", game=self.sg_cur["key"])
         elif kind == "back" or (kind == "ok" and idx == 2):
-            self.set_state("sg_list")
+            self.set_state("games", reset=False)
 
     def handle_sg_error(self, presses):
         if "button1" in presses or "button2" in presses:
-            self.set_state("sg_list")
+            self.set_state("games", reset=False)
 
     # ------------------------------------------------------------------
     # Update
@@ -272,44 +248,6 @@ class MoreGamesUI:
                   (cx, 640), "center")
         self.text("IN main/game.log", self.font_small, (190, 180, 230), (cx, 670), "center")
         self.text("B1 / B2 : BACK", self.font_tiny, (200, 190, 240), (cx, H - 22), "center")
-
-    def draw_sg_list(self):
-        cx = W // 2
-        t = time.monotonic()
-        img = self.neon_title("MORE GAMES", size=64)
-        self.screen.blit(img, img.get_rect(center=(cx, 80)))
-        self.text("MADE BY OTHER PLAYERS", self.font_small, (190, 180, 230),
-                  (cx, 135), "center")
-        if not self.sg_games:
-            self.draw_glass(pygame.Rect(40, 300, W - 80, 120))
-            self.text("NO GAMES YET!", self.font_med, WHITE, (cx, 335), "center")
-            self.text("ADD ONE IN more_games/", self.font_small, GOLD, (cx, 380), "center")
-        rows = self.sg_games[self.sg_top:self.sg_top + LIST_ROWS]
-        for i, g in enumerate(rows):
-            idx = self.sg_top + i
-            sel = idx == self.sg_sel
-            rect = pygame.Rect(30, 170 + i * 88, W - 60, 78)
-            self.draw_glass(rect, 14, None if sel else (55, 45, 100))
-            if sel:
-                self.draw_neon_frame(rect, 3, 14)
-            self.text(g["title"], self.font_med, WHITE if sel else (195, 190, 225),
-                      (rect.x + 18, rect.y + 10))
-            sub = ("BY " + g["author"]) if g["author"] else ""
-            self.text(sub, self.font_tiny, (150, 140, 200), (rect.right - 16, rect.y + 16),
-                      "topright")
-            best = self.board(g["key"]).best()
-            line = g["about"] or ("TOP %d" % best if best else "")
-            self.text(line, self.font_tiny, GOLD if sel else (150, 130, 80),
-                      (rect.x + 18, rect.y + 48))
-        if self.sg_top > 0:
-            self.text("^  MORE  ^", self.font_tiny, GOLD, (cx, 158), "center")
-        if self.sg_top + LIST_ROWS < len(self.sg_games):
-            self.text("v  MORE  v", self.font_tiny, GOLD, (cx, 170 + LIST_ROWS * 88), "center")
-        # BACK button
-        m = self._menu_assets()
-        self.draw_menu_button("BACK", self.sg_sel == len(self.sg_games), 830, t, m)
-        self.text("B2 : PLAY    LEFT/RIGHT : SCORES    B1 : BACK", self.font_tiny,
-                  (200, 190, 240), (cx, H - 22), "center")
 
     def draw_more_icon(self, box, t):
         """Card icon on the start screen: a little joystick with sparkles."""

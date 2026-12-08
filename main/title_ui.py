@@ -33,44 +33,12 @@ PANEL_EDGE = (60, 90, 150)       # thin border of panels and buttons
 PANEL_FILL = (6, 12, 30)
 
 LOGO_Y = 262                     # centre line of the big ARCADE word
-CARD_W, CARD_H = 460, 124
-CARD_YS = (505, 650)             # card centres (two games)
-# three or more games: smaller cards so they all fit above the grid
-CARD_H_SMALL = 104
-CARD_STEP_SMALL = 116
-CARD_Y0_SMALL = 500
-# four or more games: smaller still
-CARD_H_TINY = 88
-CARD_STEP_TINY = 94
-CARD_Y0_TINY = 478
-# five or more games
-CARD_H_MINI = 74
-CARD_STEP_MINI = 80
-CARD_Y0_MINI = 470
-# six or more games
-CARD_H_SIX = 62
-CARD_STEP_SIX = 66
-CARD_Y0_SIX = 466
-# seven or more games
-CARD_H_SEVEN = 54
-CARD_STEP_SEVEN = 57
-CARD_Y0_SEVEN = 458
-# eight or more games
-CARD_H_EIGHT = 47
-CARD_STEP_EIGHT = 50
-CARD_Y0_EIGHT = 452
-# nine or more games
-CARD_H_NINE = 42
-CARD_STEP_NINE = 44
-CARD_Y0_NINE = 448
-# ten or more games
-CARD_H_TEN = 38
-CARD_STEP_TEN = 40
-CARD_Y0_TEN = 446
-# eleven or more games
-CARD_H_ELEVEN = 34
-CARD_STEP_ELEVEN = 36
-CARD_Y0_ELEVEN = 444
+# The game cards: big enough to read the name of whoever made the game. When
+# there are more games than fit, the list scrolls (arrows on the right).
+CARD_W, CARD_H = 460, 92
+CARD_STEP = 100                  # from one card to the next
+CARD_Y0 = 490                    # centre of the top card
+CARDS_SHOWN = 4                  # how many cards fit above the neon grid
 HORIZON = 838                    # top of the neon grid at the bottom
 
 # the games' main menus
@@ -83,15 +51,15 @@ HUD_LABEL = (140, 170, 230)
 MEDALS = ((255, 205, 60), (205, 215, 235), (220, 140, 80))   # gold, silver, bronze
 
 
-# what each game's card says: state -> (tag line, which scoreboard)
+# what each of the arcade's own games' cards says:
+# state -> (tag line, which scoreboard, who made it)
+# (games from more_games/ use their own TITLE, AUTHOR and DESCRIPTION)
 CARD_INFO = {
-    "main": ("STACK THE BLOCKS", "tetris"),
-    "sh_main": ("BLAST THE ALIENS", "shooter"),
-    "pu_main": ("FASTER EVERY POINT", "pulsar"),
-    "st_main": ("SPIN, THROW, FLY HIGH", "toss"),
-    "sg_list": ("NEW GAMES TO TRY", None),
+    "main": ("STACK THE BLOCKS", "tetris", "SANDER"),
+    "sh_main": ("BLAST THE ALIENS", "shooter", "SANDER"),
+    "pu_main": ("FASTER EVERY POINT", "pulsar", "SANDER"),
+    "st_main": ("SPIN, THROW, FLY HIGH", "toss", "SANDER"),
 }
-
 
 def _mix(a, b, f):
     return tuple(int(a[i] + (b[i] - a[i]) * f) for i in range(3))
@@ -234,10 +202,7 @@ class TitleUI:
         a["rays_cache"] = (None, None)
         # fonts and the card panel
         a["f_card"] = pygame.font.Font(None, 52)
-        a["f_card_s"] = pygame.font.Font(None, 42)       # for the slimmest cards
-        a["f_card_xs"] = pygame.font.Font(None, 36)
-        a["f_card_xxs"] = pygame.font.Font(None, 30)
-        a["f_card_xxxs"] = pygame.font.Font(None, 27)
+        a["f_card_s"] = pygame.font.Font(None, 40)
         panel = pygame.Surface((CARD_W, CARD_H), pygame.SRCALPHA)
         pygame.draw.rect(panel, PANEL_FILL + (225,), panel.get_rect(), border_radius=18)
         a["panel"] = panel
@@ -279,23 +244,25 @@ class TitleUI:
         scr.blit(a["logo"], a["logo"].get_rect(center=(cx, LOGO_Y + bob)))
         self.draw_sparkles(t)
 
-        self.text("-  CHOOSE YOUR GAME  -", self.font_small, (190, 180, 230),
-                  (cx, 432 if len(self.games) < 4 else 416 if len(self.games) < 7 else
-                       410 if len(self.games) < 8 else 404),
+        self.text("-  CHOOSE YOUR GAME  -", self.font_small, (190, 180, 230), (cx, 416),
                   "center")
-        for i, (name, state) in enumerate(self.games):
+        top = self.card_scroll()
+        for i in range(top, min(len(self.games), top + CARDS_SHOWN)):
+            name, state = self.games[i]
             self.draw_game_card(i, name, state, t, a)
-
-        # blinking call to action
-        if int(t * 2.2) % 3 and len(self.games) < 5:     # 5+ cards: no room left
-            self.text("PRESS  B2  TO PLAY", self.font_med, GOLD,
-                      (cx, 782 if len(self.games) <= 2 else 808 if len(self.games) == 3 else 822),
-                      "center")
+        # more cards above / below: little arrows on the right
+        bounce = int(3 * math.sin(t * 4))
+        ax = W - 18
+        if top > 0:
+            y = CARD_Y0 - CARD_H // 2 + 10 - bounce
+            pygame.draw.polygon(scr, GOLD, [(ax - 9, y + 10), (ax + 9, y + 10), (ax, y)])
+        if top + CARDS_SHOWN < len(self.games):
+            y = CARD_Y0 + (CARDS_SHOWN - 1) * CARD_STEP + CARD_H // 2 - 10 + bounce
+            pygame.draw.polygon(scr, GOLD, [(ax - 9, y - 10), (ax + 9, y - 10), (ax, y)])
         self.draw_neon_grid(t)
         self.draw_random_button(t)
         self.text("UP / DOWN : CHOOSE        B2 : PLAY", self.font_tiny, (200, 190, 240),
                   (cx, H - 22), "center")
-        self.text("MADE BY SANDER", self.font_tiny, (160, 150, 205), (12, H - 22), "midleft")
 
     def draw_random_button(self, t):
         """RANDOM GAME button on the floor below the cards."""
@@ -359,27 +326,37 @@ class TitleUI:
             pygame.draw.line(self.screen, col, (x - s, y), (x + s, y), 2)
             pygame.draw.line(self.screen, col, (x, y - s), (x, y + s), 2)
 
-    def card_layout(self, i):
-        """(card height, centre y) of game card i."""
-        if len(self.games) <= 2:
-            return CARD_H, CARD_YS[i]
-        if len(self.games) >= 11:
-            return CARD_H_ELEVEN, CARD_Y0_ELEVEN + i * CARD_STEP_ELEVEN
-        if len(self.games) >= 10:
-            return CARD_H_TEN, CARD_Y0_TEN + i * CARD_STEP_TEN
-        if len(self.games) >= 9:
-            return CARD_H_NINE, CARD_Y0_NINE + i * CARD_STEP_NINE
-        if len(self.games) >= 8:
-            return CARD_H_EIGHT, CARD_Y0_EIGHT + i * CARD_STEP_EIGHT
-        if len(self.games) >= 7:
-            return CARD_H_SEVEN, CARD_Y0_SEVEN + i * CARD_STEP_SEVEN
-        if len(self.games) >= 6:
-            return CARD_H_SIX, CARD_Y0_SIX + i * CARD_STEP_SIX
-        if len(self.games) >= 5:
-            return CARD_H_MINI, CARD_Y0_MINI + i * CARD_STEP_MINI
-        if len(self.games) >= 4:
-            return CARD_H_TINY, CARD_Y0_TINY + i * CARD_STEP_TINY
-        return CARD_H_SMALL, CARD_Y0_SMALL + i * CARD_STEP_SMALL
+    def card_scroll(self):
+        """Index of the top card shown: keeps the chosen card in view."""
+        top = self.__dict__.get("_card_top", 0)
+        sel = self.menus["games"].sel
+        if sel < len(self.games):
+            top = min(top, sel)
+            top = max(top, sel - CARDS_SHOWN + 1)
+        top = max(0, min(top, len(self.games) - CARDS_SHOWN))
+        self.__dict__["_card_top"] = top
+        return top
+
+    def fit_text(self, font, text, width):
+        """text, cut short with '..' if it is wider than width pixels."""
+        if font.size(text)[0] <= width:
+            return text
+        while text and font.size(text + "..")[0] > width:
+            text = text[:-1]
+        return text.rstrip() + ".."
+
+    def card_info(self, state):
+        """(tag line, scoreboard or None, maker) of a start screen card."""
+        if state.startswith("sg:"):
+            for g in getattr(self, "sg_games", []):
+                if "sg:" + g["key"] == state:
+                    return g["about"], self.board(g["key"]), g["author"]
+            return "", None, ""
+        tag, board, maker = CARD_INFO.get(state, ("", None, ""))
+        boards = {"tetris": self.scores, "shooter": self.scores_sh,
+                  "pulsar": getattr(self, "scores_pu", None),
+                  "toss": getattr(self, "scores_st", None)}
+        return tag, boards.get(board), maker
 
     def draw_card_icon(self, state, box, t):
         if state == "main":
@@ -388,96 +365,64 @@ class TitleUI:
             self.draw_pulsar_icon(box, t)
         elif state == "st_main":
             self.draw_toss_icon(box, t)
-        elif state == "sg_list":
+        elif state.startswith("sg:"):
             self.draw_more_icon(box, t)
         else:
             self.draw_shooter_icon(box, t)
 
     def draw_game_card(self, i, name, state, t, a):
+        """One big card: icon, game name, who made it, tag line, top score."""
         scr = self.screen
         sel = self.menus["games"].sel == i
-        card_h, card_y = self.card_layout(i)
-        small = card_h < CARD_H
-        rect = pygame.Rect(0, 0, CARD_W, card_h)
-        rect.center = (W // 2, card_y)
+        rect = pygame.Rect(0, 0, CARD_W, CARD_H)
+        rect.center = (W // 2, CARD_Y0 + (i - self.card_scroll()) * CARD_STEP)
         if sel:                                   # glow + pulsing neon frame
             glow_col = _mix(NEON_CYAN, NEON_PINK, 0.5 + 0.5 * math.sin(t * 3))
             for grow, shade in ((14, 0.25), (8, 0.5)):
                 pygame.draw.rect(scr, _mix(SKY_BOTTOM, glow_col, shade),
                                  rect.inflate(grow, grow), 3, border_radius=22)
-        if small:
-            panel = a.get("panel_small")
-            if panel is None:
-                panel = a["panel_small"] = pygame.Surface((CARD_W, card_h), pygame.SRCALPHA)
-                pygame.draw.rect(panel, PANEL_FILL + (225,), panel.get_rect(), border_radius=18)
-            scr.blit(panel, rect)
-        else:
-            scr.blit(a["panel"], rect)
+        scr.blit(a["panel"], rect)
         if sel:
             pygame.draw.rect(scr, glow_col, rect, 4, border_radius=18)
         else:
             pygame.draw.rect(scr, PANEL_EDGE, rect, 2, border_radius=18)
 
-        size = card_h - 24
-        icon = pygame.Rect(rect.x + 14, rect.y + 12, size, size)
-        pygame.draw.rect(scr, (6, 6, 20), icon, border_radius=12)
-        if size == 100:
-            scr.set_clip(icon)
-            try:
-                self.draw_card_icon(state, icon, t if sel else 0.0)
-            finally:
-                scr.set_clip(None)
-        else:
-            # the icons are made for 100 x 100: draw them there, then shrink
-            tmp = a.get("icon_tmp")
-            if tmp is None:
-                tmp = a["icon_tmp"] = pygame.Surface((100, 100)).convert()
-            tmp.fill((6, 6, 20))
-            real = self.screen
-            self.screen = tmp
-            try:
-                self.draw_card_icon(state, pygame.Rect(0, 0, 100, 100), t if sel else 0.0)
-            finally:
-                self.screen = real
-            small_img = pygame.transform.smoothscale(tmp, (size, size))
-            scr.blit(small_img, icon)
+        # the icons are made for 100 x 100: draw them there, then shrink
+        size = CARD_H - 24
+        icon = pygame.Rect(rect.x + 12, rect.y + 12, size, size)
+        tmp = a.get("icon_tmp")
+        if tmp is None:
+            tmp = a["icon_tmp"] = pygame.Surface((100, 100)).convert()
+        tmp.fill((6, 6, 20))
+        real = self.screen
+        self.screen = tmp
+        try:
+            self.draw_card_icon(state, pygame.Rect(0, 0, 100, 100), t if sel else 0.0)
+        finally:
+            self.screen = real
+        scr.blit(pygame.transform.smoothscale(tmp, (size, size)), icon)
         pygame.draw.rect(scr, (50, 70, 120), icon, 2, border_radius=12)
 
-        tag, board = CARD_INFO.get(state, ("", None))
-        tag_font = self.font_tiny if card_h <= CARD_H_EIGHT else self.font_small
-        tx = icon.right + 18
-        name_color = WHITE if sel else (185, 180, 215)
-        tiny = card_h <= CARD_H_TINY
-        six = card_h <= CARD_H_SIX
-        seven = card_h <= CARD_H_SEVEN
-        eight = card_h <= CARD_H_EIGHT
-        nine = card_h <= CARD_H_NINE
-        ten = card_h <= CARD_H_TEN
-        eleven = card_h <= CARD_H_ELEVEN
-        ty = ((0, 18, 19) if eleven else (1, 21, 22) if ten else (0, 25, 26) if nine else (2, 27, 29) if eight else (4, 31, 34) if seven else (2, 36, 39) if six else (4, 36, 55) if card_h <= CARD_H_MINI else
-              (8, 44, 66) if tiny else (12, 52, 78) if small else (18, 64, 92))
-        img = a["f_card_xxxs" if eleven else "f_card_xxs" if ten else "f_card_xs" if eight else "f_card_s" if seven else "f_card"].render(name, True, name_color)
-        scr.blit(img, (tx, rect.y + ty[0]))
-        self.text(tag, tag_font, NEON_CYAN if sel else (120, 140, 170),
-                  (tx, rect.y + ty[1]))
-        boards = {"tetris": self.scores, "shooter": self.scores_sh,
-                  "pulsar": getattr(self, "scores_pu", None),
-                  "toss": getattr(self, "scores_st", None)}
-        scores = boards.get(board)
+        tag, scores, maker = self.card_info(state)
+        tx = icon.right + 16
+        room = rect.right - 14 - tx
+        # line 1: the game's name
+        font = a["f_card_s"]
+        img = font.render(self.fit_text(font, name, room), True,
+                          WHITE if sel else (185, 180, 215))
+        scr.blit(img, (tx, rect.y + 8))
+        # line 2: who made it
+        if maker:
+            self.text(self.fit_text(self.font_small, "BY " + maker, room), self.font_small,
+                      NEON_PINK if sel else (175, 140, 90), (tx, rect.y + 38))
+        # line 3: what it is, and the top score on the right
         best = scores.best() if scores else 0
-        if state == "sg_list":                    # more games: how many there are
-            n = len(getattr(self, "sg_games", []))
-            line = "%d GAME%s" % (n, "" if n == 1 else "S")
-            self.text(line, self.font_tiny, GOLD if sel else (150, 130, 80),
-                      (rect.right - 14, rect.y + ty[2]), "topright")
-        elif six:                                 # slim card: top score on the right
-            line = "TOP %d" % best if best else "NEW!"
-            self.text(line, self.font_tiny, GOLD if sel else (150, 130, 80),
-                      (rect.right - 14, rect.y + ty[2]), "topright")
-        else:
-            line = "TOP SCORE  %d" % best if best else "NO HIGH SCORE YET - BE FIRST!"
-            self.text(line, self.font_tiny, GOLD if sel else (150, 130, 80),
-                      (tx, rect.y + ty[2]))
+        score = "TOP %d" % best if best else "NEW!"
+        self.text(score, self.font_tiny, GOLD if sel else (150, 130, 80),
+                  (rect.right - 14, rect.y + 66), "topright")
+        room_tag = room - self.font_tiny.size(score)[0] - 12
+        self.text(self.fit_text(self.font_tiny, tag, room_tag), self.font_tiny,
+                  NEON_CYAN if sel else (120, 140, 170), (tx, rect.y + 66))
 
         if sel:                                   # bouncing arrow
             ax = rect.x - 22 + int(4 * math.sin(t * 6))

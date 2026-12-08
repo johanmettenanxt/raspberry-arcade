@@ -1,7 +1,17 @@
 # More Games 🎮
 
-Made a game? Put it here and it shows up on every arcade automatically, under
-**MORE GAMES** on the start screen. You don't need to change anything in the arcade itself.
+Made a game? Put it here and it shows up on every arcade automatically, **on the start
+screen, right next to Tetris and the other games**, with your name on its card. You don't
+need to change anything in the arcade itself.
+
+```
++--------------------------------------------------+
+| [icon]  SPACE CAT                   <- TITLE      |
+|         BY YOUR NAME                <- AUTHOR     |
+|         ONE SHORT LINE ABOUT ...    <- DESCRIPTION|
+|                                 TOP 120  (score)  |
++--------------------------------------------------+
+```
 
 ## What every game needs
 
@@ -9,7 +19,7 @@ Made a game? Put it here and it shows up on every arcade automatically, under
 >
 > | ✅ | What | Why |
 > |---|---|---|
-> | ✅ | `TITLE`, `AUTHOR`, `DESCRIPTION`, `SCORE_NAME` lines at the top | shown in the MORE GAMES list |
+> | ✅ | `TITLE`, `AUTHOR`, `DESCRIPTION`, `SCORE_NAME` lines at the top | shown on your game's card on the start screen |
 > | ✅ | a class called **`Game`** | the arcade makes a new `Game()` every round |
 > | ✅ | **`self.score`** | the arcade saves the top 10 |
 > | ✅ | **`self.game_over`** | set it to `True` when the round ends |
@@ -48,7 +58,8 @@ Made a game? Put it here and it shows up on every arcade automatically, under
 
 ## The rules for `game.py`
 
-Your `game.py` needs these 4 lines at the top. The arcade shows them in its list:
+Your `game.py` needs these 4 lines at the top. The arcade shows them on your card on the
+start screen (keep `DESCRIPTION` short: a long one is cut off with `..`):
 
 ```python
 TITLE = "SPACE CAT"
@@ -117,4 +128,4 @@ own folder. The test refuses a game that breaks one of these rules:
 game in. The full list is in [game_rules.py](game_rules.py).
 
 If your game crashes, the arcade doesn't stop. It shows an **OOPS!** screen with the
-error and goes back to the list. The full error is in `main/game.log`.
+error and goes back to the start screen. The full error is in `main/game.log`.

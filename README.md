@@ -1,6 +1,6 @@
 # The ICT-Academie Arcade 🕹️
 
-A home-made arcade for the **Raspberry Pi**: four games in one menu (plus MORE GAMES), made for a tall
+A home-made arcade for the **Raspberry Pi**: four games of its own plus games made by students, all in one menu, made for a tall
 (portrait) screen and a simple controller with **a stick and two buttons**. It has
 high-score tables, game modes, and LAN multiplayer between several Pis.
 
@@ -11,7 +11,7 @@ Python and pygame, which is handy for testing.
 > 🎮 **Want to add your own game to the arcade?**
 > Follow the guide in **[more_games/README.md](more_games/README.md)**: copy the example,
 > make your game and send it in with a pull request. If it passes the automatic test,
-> it's added by itself and shows up on every arcade under **MORE GAMES**.
+> it's added by itself and shows up on every arcade's start screen, with your name on it.
 
 ---
 
@@ -29,9 +29,17 @@ The start menu also has a **RANDOM GAME** button.
 ### More games
 
 Anyone can add their own game: put a folder with a `game.py` in
-[`more_games/`](more_games/) and it shows up under **MORE GAMES** on the start
-screen of every arcade, with its own top 10. The Pis pick it up the next time they start.
+[`more_games/`](more_games/) and it gets its own card on the start screen of every
+arcade, next to Tetris and the others, with the maker's name on it and its own top 10.
+The list scrolls when there are more games than fit on the screen. The Pis pick it up the next time they start.
 See [more_games/README.md](more_games/README.md) for how to make one.
+
+Student games on the arcade now:
+
+| Game | Made by | What it is |
+|------|---------|------------|
+| **Blip Dash** | ICT Academie (the example game to copy) | Hop with B2 through the gaps; slide the green gates out of the way with the stick. |
+| **Hoger-Lager** | Finn Blokker | Is the next card higher or lower? Stick up or down. |
 
 ### Game modes
 
